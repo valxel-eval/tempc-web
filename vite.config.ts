@@ -3,16 +3,6 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
-  server: {
-    // Local development: the API runs on 8080 (see the service template).
-    // Feature flags: a local Flipt on 8081 (see README); without one, flags are off.
-    // The agent (template-agent) on 8083, as the BFF routes it: /api/agent stripped.
-    proxy: {
-      "/api/agent": { target: "http://localhost:8083", rewrite: (p) => p.replace(/^\/api\/agent/, "") },
-      "/api": "http://localhost:8080",
-      "/ofrep": "http://localhost:8081",
-    },
-  },
   build: { sourcemap: true },
   test: {
     projects: [
@@ -23,7 +13,7 @@ export default defineConfig({
           environment: "jsdom",
           globals: true,
           setupFiles: ["src/test-setup.ts"],
-          include: ["src/**/*.test.{ts,tsx}"],
+          include: ["src/**/*.test.{ts,tsx}", "tests/unit/**/*.test.ts"],
           exclude: ["src/**/*.pact.test.ts"],
         },
       },

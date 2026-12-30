@@ -17,23 +17,10 @@
     "test": "vitest run --project unit --coverage",
     "test:watch": "vitest --project unit",
     "test:contract": "vitest run --project contract --passWithNoTests",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "check:telemetry": "node scripts/check-no-telemetry.mjs"
   },
   "dependencies": {
-    "@openfeature/core": "1.12.0",
-    "@openfeature/ofrep-web-provider": "0.4.3",
-    "@openfeature/react-sdk": "1.4.1",
-    "@openfeature/web-sdk": "1.10.0",
-    "@opentelemetry/api": "1.9.1",
-    "@opentelemetry/exporter-trace-otlp-http": "0.223.0",
-    "@opentelemetry/instrumentation": "0.223.0",
-    "@opentelemetry/instrumentation-fetch": "0.223.0",
-    "@opentelemetry/resources": "2.12.0",
-    "@opentelemetry/sdk-trace-base": "2.12.0",
-    "@opentelemetry/sdk-trace-web": "2.12.0",
-    "@opentelemetry/semantic-conventions": "1.44.0",
-    "@sentry/react": "11.23.0",
-    "@valxel/ui": "github:valxel-platform/valxel-ui#v0.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
