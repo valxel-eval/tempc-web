@@ -42,6 +42,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run check:size
+      - run: npm run check:coverage
+      - run: npm run check:acs
       - name: Report results
         if: ${{ !cancelled() }}
         env:

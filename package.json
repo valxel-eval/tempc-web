@@ -19,7 +19,10 @@
     "test:contract": "vitest run --project contract --passWithNoTests",
     "test:container": "vitest run --project container",
     "e2e": "playwright test",
-    "check:telemetry": "node scripts/check-no-telemetry.mjs"
+    "check:telemetry": "node scripts/check-no-telemetry.mjs",
+    "check:size": "node scripts/size-gate.mjs dist",
+    "check:coverage": "node scripts/check-coverage.mjs",
+    "check:acs": "node scripts/check-ac-mapping.mjs docs/acceptance-criteria.txt src tests"
   },
   "dependencies": {
     "react": "19.3.1",
