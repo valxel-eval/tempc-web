@@ -20,4 +20,53 @@ export default tseslint.config(
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
     },
   },
+  {
+    // convert is pure logic: no DOM, network or storage (ADR-TEMPC-5).
+    files: ["src/convert/**/*.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...[
+          "document",
+          "window",
+          "navigator",
+          "location",
+          "fetch",
+          "XMLHttpRequest",
+          "WebSocket",
+          "localStorage",
+          "sessionStorage",
+          "indexedDB",
+          "EventSource",
+        ].map((name) => ({
+          name,
+          message: "src/convert must not use DOM, network or storage APIs.",
+        })),
+      ],
+    },
+  },
+  {
+    // Typed input is only ever written as text (HLD threats: script injection).
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-restricted-properties": [
+        "error",
+        ...["innerHTML", "outerHTML", "insertAdjacentHTML"].map((property) => ({
+          property,
+          message: "Write typed input as text, never as markup.",
+        })),
+        { object: "document", property: "write", message: "document.write is banned." },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: "dangerouslySetInnerHTML is banned.",
+        },
+      ],
+    },
+  },
 );

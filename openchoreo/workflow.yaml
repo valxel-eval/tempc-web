@@ -1,0 +1,11 @@
+# Deployment pipeline for tempc-web (AC-31, VX-3). It promotes dev -> staging only. The product has
+# no production environment in OpenChoreo in this run: production waits for G6 and a person.
+apiVersion: openchoreo.dev/v1alpha1
+kind: DeploymentPipeline
+metadata:
+  name: tempc-web
+spec:
+  promotionPaths:
+    - sourceEnvironmentRef: dev
+      targetEnvironmentRefs:
+        - name: staging
