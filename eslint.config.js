@@ -20,4 +20,29 @@ export default tseslint.config(
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
     },
   },
+  {
+    // convert is pure logic: no DOM, network or storage (ADR-TEMPC-5).
+    files: ["src/convert/**/*.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...[
+          "document",
+          "window",
+          "navigator",
+          "location",
+          "fetch",
+          "XMLHttpRequest",
+          "WebSocket",
+          "localStorage",
+          "sessionStorage",
+          "indexedDB",
+          "EventSource",
+        ].map((name) => ({
+          name,
+          message: "src/convert must not use DOM, network or storage APIs.",
+        })),
+      ],
+    },
+  },
 );
