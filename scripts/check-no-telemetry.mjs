@@ -1,6 +1,7 @@
 // Fails when the page could send what a person types: the template's telemetry, error-reporting
 // or feature-flag SDKs in package.json, the lockfile or the built bundle, or their endpoints in
 // the bundle (ADR-TEMPC-FEAT-1-4, ADR-TEMPC-3). Usage: node scripts/check-no-telemetry.mjs [root]
+// In CI a missing dist/ fails too: otherwise the bundle would go unchecked.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,8 +35,12 @@ function walk(dir) {
   });
 }
 
-/** @param {string} root @returns {string[]} the problems found; empty when clean */
-export function check(root) {
+/**
+ * @param {string} root
+ * @param {{requireDist?: boolean}} [options]
+ * @returns {string[]} the problems found; empty when clean
+ */
+export function check(root, { requireDist = false } = {}) {
   const problems = [];
   const pkgPath = join(root, "package.json");
   if (existsSync(pkgPath)) {
@@ -62,12 +67,14 @@ export function check(root) {
         if (re.test(text)) problems.push(`${file.slice(root.length + 1)} matches ${String(re)}`);
       }
     }
+  } else if (requireDist) {
+    problems.push("dist is missing: build first, so the bundle is checked too");
   }
   return problems;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const problems = check(resolve(process.argv[2] ?? "."));
+  const problems = check(resolve(process.argv[2] ?? "."), { requireDist: Boolean(process.env.CI) });
   if (problems.length > 0) {
     console.error(
       "Telemetry, error-reporting or flag SDKs found:\n" + problems.map((p) => `  ${p}`).join("\n"),

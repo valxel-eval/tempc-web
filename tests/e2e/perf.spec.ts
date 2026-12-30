@@ -1,23 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PAIRS } from "./helpers";
 
 // NFR-1 and NFR-3 (TASK-9). These time behaviour built in TASK-5/6: two labelled fields
 // ("Celsius", "Fahrenheit"), and the other field updating on every input event.
 
-// The 10 reference pairs (Celsius, Fahrenheit), each used in both directions: 20 inputs.
-const PAIRS: ReadonlyArray<readonly [string, string]> = [
-  ["-40", "-40"],
-  ["-10", "14"],
-  ["0", "32"],
-  ["15", "59"],
-  ["20", "68"],
-  ["25", "77"],
-  ["37", "98.6"],
-  ["100", "212"],
-  ["180", "356"],
-  ["-273.15", "-459.67"],
-];
-
-const INPUTS = PAIRS.flatMap(([c, f]) => [
+const INPUTS = PAIRS.flatMap(({ c, f }) => [
   { from: "Celsius", to: "Fahrenheit", text: c, expected: Number(f) },
   { from: "Fahrenheit", to: "Celsius", text: f, expected: Number(c) },
 ]);
@@ -62,7 +49,7 @@ async function timeUpdate(
 }
 
 test.describe("performance", () => {
-  test("each_reference_input_updates_within_100ms_at_1280px", async ({ page }) => {
+  test("[NFR-1] each_reference_input_updates_within_100ms_at_1280px", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
     for (const { from, to, text, expected } of INPUTS) {
@@ -73,7 +60,7 @@ test.describe("performance", () => {
     }
   });
 
-  test("interactive_within_4s_on_fast_3g", async ({ page, browserName }) => {
+  test("[NFR-3] interactive_within_4s_on_fast_3g", async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "network emulation uses the Chrome DevTools Protocol");
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Network.enable");

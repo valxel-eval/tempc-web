@@ -1,5 +1,6 @@
-# OpenChoreo workload descriptor. The web app's pages are served to the internet by the product's
-# BFF (same origin, sign-in, API), never directly: this endpoint is visible to the project only.
+# OpenChoreo workload descriptor. The page is static and calls nothing, so it has no BFF: this endpoint is
+# the product's external one (ADR-TEMPC-2, the HLD's Endpoints). OpenChoreo routes
+# <env>-<namespace>.<gateway host> to it, which the eval serves on the home network only.
 apiVersion: openchoreo.dev/v1alpha1
 metadata:
   name: tempc-web
@@ -8,4 +9,4 @@ endpoints:
     port: 8080
     type: HTTP
     visibility:
-      - project
+      - external

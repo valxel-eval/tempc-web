@@ -1,6 +1,7 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { check } from "../../../scripts/check-no-telemetry.mjs";
 
@@ -50,6 +51,16 @@ describe("check-no-telemetry", () => {
       "dist/assets/app.js": "console.log(1)",
     });
     expect(check(root)).toEqual([]);
+  });
+
+  it("fails without a build when one is required, as in CI", () => {
+    const root = project({ "package.json": "{}" });
+    expect(check(root, { requireDist: true })).toEqual([expect.stringContaining("dist is missing")]);
+    const script = resolve("scripts/check-no-telemetry.mjs");
+    const run = (CI: string) =>
+      spawnSync(process.execPath, [script, root], { env: { ...process.env, CI }, encoding: "utf8" });
+    expect(run("true").status).toBe(1);
+    expect(run("").status).toBe(0);
   });
 
   it("passes a project with no package.json or dist", () => {

@@ -9,10 +9,9 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { SECURITY_HEADERS } from "../security-headers";
 
 const repo = resolve(__dirname, "../..");
-const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const VALID_TRACEPARENT = `00-${TRACE_ID}-00f067aa0ba902b7-01`;
 
@@ -67,10 +66,7 @@ async function logLines(count: number): Promise<LogLine[]> {
 }
 
 function expectSecurityHeaders(r: Reply) {
-  expect(r.headers["content-security-policy"]).toBe(CSP);
-  expect(r.headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
-  expect(r.headers["x-content-type-options"]).toBe("nosniff");
-  expect(r.headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) expect(r.headers[name], name).toBe(value);
   expect(r.headers["set-cookie"]).toBeUndefined();
 }
 
@@ -148,6 +144,27 @@ describe("[AC-28] security headers", () => {
       const r = await request(method, "/");
       expect(r.status, method).toBe(405);
       expectSecurityHeaders(r);
+    }
+  });
+});
+
+describe("the page is one document", () => {
+  test("root_serves_the_page_and_other_paths_are_404", async () => {
+    for (const path of ["/", "/index.html", "/?a=b"]) {
+      const r = await request("GET", path);
+      expect(r.status, path).toBe(200);
+      expect(r.headers["content-type"], path).toBe("text/html");
+      expect(r.headers["cache-control"], path).toBe("no-cache");
+      expect(r.body, path).toContain("<title>t</title>");
+    }
+    for (const path of [
+      "/some/page",
+      "/assets/",
+      "/otlp/v1/traces",
+      "/sentry.json",
+      "/ofrep/v1/evaluate/flags",
+    ]) {
+      expect((await request("GET", path)).status, path).toBe(404);
     }
   });
 });

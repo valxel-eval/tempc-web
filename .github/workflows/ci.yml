@@ -42,6 +42,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The gates of ADR-TEMPC-FEAT-1-4 and NFR-2, NFR-8, NFR-9. After the build: they read dist and coverage.
+      - run: npm run check:telemetry
+      - run: npm run check:size
+      - run: npm run check:coverage
+      - run: npm run check:acs
       - name: Report results
         if: ${{ !cancelled() }}
         env:
@@ -113,7 +118,7 @@ jobs:
   image:
     name: image
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,42 +140,59 @@ jobs:
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock anchore/grype:v0.121.3 \
             docker:tempc-web:ci --only-fixed --fail-on high
-      # Every page carries the security headers (nginx drops server-level headers in locations
-      # that set their own, which is easy to break).
+      # Every answer carries the security headers, a 404 too (nginx drops server-level headers in
+      # locations that set their own, which is easy to break). The page is one document: any other
+      # path is a 404.
       - name: Check the security headers
         run: |
           docker run -d --name web -p 8080:8080 tempc-web:ci
           for i in $(seq 1 20); do curl -fs http://localhost:8080/healthz >/dev/null && break; sleep 1; done
-          for path in / /some/page; do
-            headers=$(curl -fsI "http://localhost:8080$path")
-            for h in content-security-policy strict-transport-security x-content-type-options referrer-policy; do
+          for want in "200 /" "404 /some/page"; do
+            path=${want#* }
+            headers=$(curl -sI "http://localhost:8080$path")
+            echo "$headers" | head -1 | grep -q " ${want%% *} " || { echo "$path: $(echo "$headers" | head -1)"; exit 1; }
+            for h in content-security-policy strict-transport-security x-content-type-options referrer-policy permissions-policy; do
               echo "$headers" | grep -qi "^$h:" || { echo "$path is missing $h"; exit 1; }
             done
           done
-      # Bundles are served compressed, access logs are JSON without paths or query strings, and the
-      # public telemetry endpoint answers 429 past its ceiling instead of passing a flood on.
-      - name: Check compression, logs and limits
+      # Bundles are served compressed, and access logs are JSON without paths or query strings.
+      - name: Check compression and logs
         run: |
           js=$(curl -fs http://localhost:8080/ | grep -o '/assets/[^"]*\.js' | head -1)
           curl -fsI -H 'Accept-Encoding: gzip' "http://localhost:8080$js" | grep -qi '^content-encoding: gzip'
-          curl -fs "http://localhost:8080/patients/MRN-55821?name=Ana" >/dev/null
+          curl -fs "http://localhost:8080/?name=Ana" >/dev/null
           docker logs web 2>/dev/null | grep '"route":"app"' | tail -1 | grep -q '"http.response.status_code":200'
+          test "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080/patients/MRN-55821?name=Ana")" = 404
+          docker logs web 2>/dev/null | grep '"route":"app"' | tail -1 | grep -q '"http.response.status_code":404'
           if docker logs web 2>&1 | grep -q 'MRN-55821\|name=Ana'; then echo "a path or query reached the log"; exit 1; fi
-          docker run -d --name web-otel -p 8082:8080 -e OTEL_COLLECTOR_URL=http://127.0.0.1:9 tempc-web:ci
-          for i in $(seq 1 20); do curl -fs http://localhost:8082/healthz >/dev/null && break; sleep 1; done
-          codes=$(for i in $(seq 1 400); do curl -s -o /dev/null -w '%{http_code}\n' -X POST http://localhost:8082/otlp/v1/traces; done | sort | uniq -c)
-          echo "$codes"
-          echo "$codes" | grep -q ' 429$' || { echo "no limit on /otlp/"; exit 1; }
-      # Error reporting is off without a DSN, on with one, and a malformed DSN stops the container.
-      - name: Check error reporting's configuration
+      # The template's trace, error-report and flag endpoints are gone (ADR-TEMPC-FEAT-1-4).
+      - name: Check the telemetry endpoints are gone
         run: |
-          test "$(curl -fs http://localhost:8080/sentry.json)" = '{"dsn":""}'
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/sentry/envelope/)" = 404
-          dsn=https://0123456789abcdef0123456789abcdef@sentry.io/42
-          docker run -d --name web-sentry -p 8081:8080 -e SENTRY_DSN=$dsn -e SENTRY_ENVIRONMENT=ci tempc-web:ci
-          for i in $(seq 1 20); do curl -fs http://localhost:8081/healthz >/dev/null && break; sleep 1; done
-          curl -fs http://localhost:8081/sentry.json | grep -q "\"dsn\":\"$dsn\",\"environment\":\"ci\""
-          curl -fsI http://localhost:8081/sentry.json | grep -qi '^content-security-policy:'
-          if docker run --rm -e SENTRY_DSN='https://evil.example/x' tempc-web:ci nginx -t 2>/dev/null; then
-            echo "a malformed DSN was accepted"; exit 1
-          fi
+          for path in /otlp/v1/traces /sentry.json; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$path")
+            test "$code" = 404 || { echo "$path answers $code"; exit 1; }
+          done
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The image's own nginx, with the repo's config.
+      - run: chmod +x tests/container/nginx-from-image.sh && npm run test:container
+        env:
+          NGINX_BIN: ${{ github.workspace }}/tests/container/nginx-from-image.sh
+          NGINX_IMAGE: tempc-web:ci
+      # The browser tests, against the built image instead of vite preview.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          BASE_URL: http://localhost:8080
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: image-tests
+          path: |
+            reports/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
