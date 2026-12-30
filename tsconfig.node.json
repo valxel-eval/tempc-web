@@ -10,5 +10,12 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "scripts", "tests/e2e", "tests/container", "tests/unit/scripts"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "scripts",
+    "tests/e2e",
+    "tests/container",
+    "tests/unit/scripts"
+  ]
 }
