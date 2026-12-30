@@ -17,6 +17,7 @@
     "test": "vitest run --project unit --coverage",
     "test:watch": "vitest --project unit",
     "test:contract": "vitest run --project contract --passWithNoTests",
+    "test:container": "vitest run --project container",
     "e2e": "playwright test",
     "check:telemetry": "node scripts/check-no-telemetry.mjs"
   },

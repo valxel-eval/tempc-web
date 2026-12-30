@@ -28,6 +28,17 @@ export default defineConfig({
           testTimeout: 30_000,
         },
       },
+      {
+        // The static server's config against a real nginx (needs `nginx` on PATH or NGINX_BIN).
+        extends: true,
+        test: {
+          name: "container",
+          environment: "node",
+          include: ["tests/container/**/*.test.ts"],
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
+        },
+      },
     ],
     reporters: ["default", "junit"],
     outputFile: { junit: "reports/junit.xml" },

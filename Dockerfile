@@ -14,8 +14,8 @@ FROM nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c68
 USER root
 RUN apk upgrade --no-cache
 USER 101
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY nginx/nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --chmod=755 docker/30-flags.sh /docker-entrypoint.d/30-flags.sh
 COPY --chmod=755 docker/31-otel.sh /docker-entrypoint.d/31-otel.sh
 COPY --chmod=755 docker/32-sentry.sh /docker-entrypoint.d/32-sentry.sh
